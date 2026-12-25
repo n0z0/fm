@@ -135,6 +135,22 @@ Isi di **Settings → Secrets and variables → Actions**:
 
 Tanpa secret sertifikat, workflow tetap berjalan, tetapi tiap release ditandatangani sertifikat sementara yang berbeda-beda. Akibatnya, untuk memperbarui aplikasi di perangkat, versi lama harus di-uninstall dulu.
 
+Sertifikat author permanen cukup dibuat sekali, lalu disimpan sebagai `TIZEN_AUTHOR_P12` dan `TIZEN_AUTHOR_PASSWORD`. Jangan memakai `tizen certificate`: perintah itu selalu memasang tanggal akhir 1 Januari 2027. Terbitkan langsung dari "Tizen Developers CA" bawaan certificate-generator 0.1.6 atau yang lebih baru (CA berlaku s.d. 2041; root-nya s.d. 2033):
+
+```bash
+DEV=~/tizen-studio/tools/certificate-generator/certificates/developer
+CAPW=$(sed -n 's/^PASSWD_OF_ISSUER_FOR_DEV=//p' $DEV/conf.ini | tr -d '\r')
+openssl x509 -inform der -in $DEV/tizen-developer-ca.cer -out ca.pem
+openssl rsa -in $DEV/tizen-developer-ca-privatekey.pem -passin "pass:$CAPW" -out ca.key
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=codeSigning\n' > ext.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout author.key -subj "/C=ID/CN=Drive FM" -out author.csr
+openssl x509 -req -in author.csr -CA ca.pem -CAkey ca.key -sha512 -days 5450 \
+  -set_serial 0x$(openssl rand -hex 8) -extfile ext.cnf -out author.pem
+openssl pkcs12 -export -inkey author.key -in author.pem -certfile ca.pem -name drivefm -out author.p12 \
+  -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1     # password: pakai minimal satu tanda '-'
+rm ca.key author.key
+```
+
 ### Sertifikat untuk TV asli
 
 1. Di Tizen Studio buka **Tools → Certificate Manager**, buat profil baru tipe **Samsung**, pilih **TV**, lalu login akun Samsung dan masukkan **DUID** TV. DUID terlihat di Device Manager setelah `sdb connect`.

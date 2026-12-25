@@ -27,15 +27,36 @@ WORK="$(mktemp -d)"
 if [ -z "${AUTHOR_P12:-}" ]; then
   echo "::warning::AUTHOR_P12 tidak diset — memakai sertifikat author sementara (update di perangkat perlu uninstall dulu)."
   AUTHOR_PASSWORD="Dfm-$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 17)"
-  "$TIZEN" certificate -a drivefm -p "$AUTHOR_PASSWORD" -c ID -n DriveFM -f author -- "$WORK" >/dev/null
+  # Diterbitkan langsung dari "Tizen Developers CA" milik SDK. `tizen certificate`
+  # memasang tanggal akhir tetap 2027-01-01, jadi tidak dipakai.
+  DEV="$SDK/tools/certificate-generator/certificates/developer"
+  CAPW="$(sed -n 's/^PASSWD_OF_ISSUER_FOR_DEV=//p' "$DEV/conf.ini" | tr -d '\r\n')"
+  openssl x509 -inform der -in "$DEV/tizen-developer-ca.cer" -out "$WORK/ca.pem" 2>/dev/null ||
+    cp "$DEV/tizen-developer-ca.cer" "$WORK/ca.pem"
+  CAPW="$CAPW" openssl rsa -in "$DEV/tizen-developer-ca-privatekey.pem" -passin env:CAPW -out "$WORK/ca.key" 2>/dev/null
+  printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=codeSigning\n' > "$WORK/ext.cnf"
+  openssl genrsa -out "$WORK/author.key" 2048 2>/dev/null
+  openssl req -new -key "$WORK/author.key" -subj "/C=ID/CN=DriveFM" -out "$WORK/author.csr"
+  openssl x509 -req -in "$WORK/author.csr" -CA "$WORK/ca.pem" -CAkey "$WORK/ca.key" -sha512 -days 3650 \
+    -set_serial "0x$(openssl rand -hex 8)" -extfile "$WORK/ext.cnf" -out "$WORK/author.pem" 2>/dev/null
+  AP="$AUTHOR_PASSWORD" openssl pkcs12 -export -inkey "$WORK/author.key" -in "$WORK/author.pem" \
+    -certfile "$WORK/ca.pem" -name drivefm -passout env:AP -out "$WORK/author.p12" \
+    -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
+  rm -f "$WORK/ca.key" "$WORK/author.key"
   AUTHOR_P12="$WORK/author.p12"
 fi
 
 # --- sertifikat distributor (default: distributor publik Tizen dari SDK)
 if [ -z "${DISTRIBUTOR_P12:-}" ]; then
   DDIR="$SDK/tools/certificate-generator/certificates/distributor"
-  DISTRIBUTOR_P12="$DDIR/tizen-distributor-signer.p12"
-  DISTRIBUTOR_CA="${DISTRIBUTOR_CA:-$DDIR/tizen-distributor-ca.cer}"
+  # Versi "-new" berlaku s.d. 2032; versi lama sudah kedaluwarsa sejak 2022.
+  if [ -f "$DDIR/tizen-distributor-signer-new.p12" ]; then
+    DISTRIBUTOR_P12="$DDIR/tizen-distributor-signer-new.p12"
+    DISTRIBUTOR_CA="${DISTRIBUTOR_CA:-$DDIR/tizen-distributor-ca-new.cer}"
+  else
+    DISTRIBUTOR_P12="$DDIR/tizen-distributor-signer.p12"
+    DISTRIBUTOR_CA="${DISTRIBUTOR_CA:-$DDIR/tizen-distributor-ca.cer}"
+  fi
   # Password bawaan SDK (Tizen Studio 6.x); versi lama memakai "tizenpkcs12passfortestsigning".
   DISTRIBUTOR_PASSWORD=""
   for p in tizenpkcs12passfordsigner tizenpkcs12passfortestsigning; do

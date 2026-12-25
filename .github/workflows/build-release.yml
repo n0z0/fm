@@ -19,6 +19,7 @@ concurrency:
 
 env:
   TIZEN_STUDIO_VERSION: '6.1'
+  CERTGEN_VERSION: '0.1.6'
 
 jobs:
   build:
@@ -76,6 +77,20 @@ jobs:
           chmod +x "$RUNNER_TEMP/web-cli.bin"
           "$RUNNER_TEMP/web-cli.bin" --accept-license "$HOME/tizen-studio"
           "$HOME/tizen-studio/tools/ide/bin/tizen" version
+
+      # Tizen Studio 6.1 membawa "Tizen Developers CA" yang habis 2027-01-01;
+      # certificate-generator 0.1.6 membawa CA yang sama, diperpanjang s.d. 2041.
+      - name: Perbarui certificate-generator
+        run: |
+          CG="$HOME/tizen-studio/tools/certificate-generator"
+          if ! openssl x509 -inform der -in "$CG/certificates/developer/tizen-developer-ca.cer" -noout -checkend 31536000 >/dev/null 2>&1 &&
+             ! openssl x509 -in "$CG/certificates/developer/tizen-developer-ca.cer" -noout -checkend 31536000 >/dev/null 2>&1; then
+            wget -q -O "$RUNNER_TEMP/cg.zip" "https://download.tizen.org/sdk/tizenstudio/official/binary/certificate-generator_${CERTGEN_VERSION}_ubuntu-64.zip"
+            rm -rf "$RUNNER_TEMP/cg" && unzip -q "$RUNNER_TEMP/cg.zip" -d "$RUNNER_TEMP/cg"
+            rm -rf "$CG" && cp -r "$RUNNER_TEMP/cg/data/tools/certificate-generator" "$CG"
+          fi
+          openssl x509 -inform der -in "$CG/certificates/developer/tizen-developer-ca.cer" -noout -enddate 2>/dev/null ||
+            openssl x509 -in "$CG/certificates/developer/tizen-developer-ca.cer" -noout -enddate
 
       - name: Siapkan sertifikat penandatangan
         env:
