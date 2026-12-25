@@ -31,8 +31,7 @@ if [ -z "${AUTHOR_P12:-}" ]; then
   # memasang tanggal akhir tetap 2027-01-01, jadi tidak dipakai.
   DEV="$SDK/tools/certificate-generator/certificates/developer"
   CAPW="$(sed -n 's/^PASSWD_OF_ISSUER_FOR_DEV=//p' "$DEV/conf.ini" | tr -d '\r\n')"
-  openssl x509 -inform der -in "$DEV/tizen-developer-ca.cer" -out "$WORK/ca.pem" 2>/dev/null ||
-    cp "$DEV/tizen-developer-ca.cer" "$WORK/ca.pem"
+  cp "$ROOT/scripts/certs/tizen-developers-ca.pem" "$WORK/ca.pem"
   CAPW="$CAPW" openssl rsa -in "$DEV/tizen-developer-ca-privatekey.pem" -passin env:CAPW -out "$WORK/ca.key" 2>/dev/null
   printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=codeSigning\n' > "$WORK/ext.cnf"
   openssl genrsa -out "$WORK/author.key" 2048 2>/dev/null
@@ -49,14 +48,12 @@ fi
 # --- sertifikat distributor (default: distributor publik Tizen dari SDK)
 if [ -z "${DISTRIBUTOR_P12:-}" ]; then
   DDIR="$SDK/tools/certificate-generator/certificates/distributor"
-  # Versi "-new" berlaku s.d. 2032; versi lama sudah kedaluwarsa sejak 2022.
-  if [ -f "$DDIR/tizen-distributor-signer-new.p12" ]; then
-    DISTRIBUTOR_P12="$DDIR/tizen-distributor-signer-new.p12"
-    DISTRIBUTOR_CA="${DISTRIBUTOR_CA:-$DDIR/tizen-distributor-ca-new.cer}"
-  else
-    DISTRIBUTOR_P12="$DDIR/tizen-distributor-signer.p12"
-    DISTRIBUTOR_CA="${DISTRIBUTOR_CA:-$DDIR/tizen-distributor-ca.cer}"
-  fi
+  # Sengaja distributor publik LAMA (habis 2022): TV Samsung Tizen <=6 hanya
+  # mengenal root-nya dan tidak memeriksa tanggal kedaluwarsa. Versi "-new"
+  # berakar di "Tizen Studio Public Root Class" dan ditolak TV dengan
+  # "Invalid certificate chain" (-12). TizenBrew memakai rantai yang sama.
+  DISTRIBUTOR_P12="$DDIR/tizen-distributor-signer.p12"
+  DISTRIBUTOR_CA="${DISTRIBUTOR_CA:-$DDIR/tizen-distributor-ca.cer}"
   # Password bawaan SDK (Tizen Studio 6.x); versi lama memakai "tizenpkcs12passfortestsigning".
   DISTRIBUTOR_PASSWORD=""
   for p in tizenpkcs12passfordsigner tizenpkcs12passfortestsigning; do
@@ -83,6 +80,22 @@ repack() { # repack <in.p12> <oldpass> <out.p12> <newpass>
     NEW="$4" openssl pkcs12 -export -in "$pem" -out "$3" -passout env:NEW -legacy
   rm -f "$pem"
 }
+# Rantai author: TV Tizen <=6 hanya mengenal "Tizen Developers Root". Sertifikat
+# yang diterbitkan "Tizen Developers CA" dikemas ulang dengan sertifikat CA lama
+# (scripts/certs, kunci sama dengan CA 2041 yang berakar di "Root Class").
+AP="$AUTHOR_PASSWORD" openssl pkcs12 -in "$AUTHOR_P12" -passin env:AP -nodes -legacy -out "$WORK/author-all.pem" 2>/dev/null ||
+  AP="$AUTHOR_PASSWORD" openssl pkcs12 -in "$AUTHOR_P12" -passin env:AP -nodes -out "$WORK/author-all.pem" 2>/dev/null || true
+if [ -s "$WORK/author-all.pem" ] &&
+   openssl x509 -in "$WORK/author-all.pem" -noout -issuer 2>/dev/null | grep -q "CN *= *Tizen Developers CA$"; then
+  openssl x509 -in "$WORK/author-all.pem" -out "$WORK/author-leaf.pem"
+  openssl pkey -in "$WORK/author-all.pem" -out "$WORK/author-leaf.key"
+  AP="$AUTHOR_PASSWORD" openssl pkcs12 -export -inkey "$WORK/author-leaf.key" -in "$WORK/author-leaf.pem" \
+    -certfile "$ROOT/scripts/certs/tizen-developers-ca.pem" -name drivefm -passout env:AP \
+    -out "$WORK/author-chain.p12" -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
+  AUTHOR_P12="$WORK/author-chain.p12"
+fi
+rm -f "$WORK/author-all.pem" "$WORK/author-leaf.key"
+
 if looks_b64 "$AUTHOR_PASSWORD"; then
   NEWPW="Dfm-$(head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 17)"
   repack "$AUTHOR_P12" "$AUTHOR_PASSWORD" "$WORK/author-repack.p12" "$NEWPW"
