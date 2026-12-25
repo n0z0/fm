@@ -10,3 +10,7 @@ app/.sign/
 relay-server/.env
 *.p12
 *.pwd
+
+# Cloudflare Workers
+.wrangler/
+.dev.vars

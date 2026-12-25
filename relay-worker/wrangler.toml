@@ -1,0 +1,20 @@
+# Konfigurasi Cloudflare Workers untuk relay Drive FM.
+# Deploy: npx wrangler deploy   (lihat relay-worker/README.md)
+name = "drivefm-relay"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+# Penyimpanan pairing (Durable Object berbasis SQLite — tersedia di paket gratis)
+[[durable_objects.bindings]]
+name = "PAIRS"
+class_name = "Pairing"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Pairing"]
+
+[vars]
+# Ganti ke drive.readonly bila tidak butuh hapus/rename/unggah:
+# GOOGLE_SCOPES = "openid email profile https://www.googleapis.com/auth/drive.readonly"
+# Set "true" untuk mematikan proxy streaming (pakai mode streaming langsung di aplikasi):
+DISABLE_STREAM = "false"

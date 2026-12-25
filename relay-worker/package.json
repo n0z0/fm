@@ -1,0 +1,14 @@
+{
+  "name": "drivefm-relay-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Relay login Google + streaming Drive FM di Cloudflare Workers",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "license": "GPL-3.0-only"
+}

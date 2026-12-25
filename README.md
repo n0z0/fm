@@ -54,6 +54,9 @@ Daftar file, gambar, dan dokumen diambil **langsung** dari Google API tanpa lewa
 
 ## 2. Jalankan server relay
 
+> **Paling mudah, tanpa VPS dan tanpa install apa pun:** deploy relay ke **Cloudflare Workers** (gratis) langsung dari GitHub Actions. Ikuti panduan [relay-worker/README.md](relay-worker/README.md). Bagian di bawah ini untuk menjalankan relay Node di perangkat sendiri.
+
+
 Butuh Node.js 18 atau lebih baru. Relay tidak punya dependensi tambahan.
 
 ```bash
@@ -167,6 +170,7 @@ src/                 kode sumber aplikasi (ES modules, di-bundle esbuild → app
   ui/                shell, dialog, login QR, pengaturan, transfer
   viewers/           galeri, pemutar video/audio, office viewer
 relay-server/        server relay (Node.js tanpa dependensi)
+relay-worker/        server relay versi Cloudflare Workers (gratis, tanpa VPS)
 scripts/             build.mjs, package-wgt.sh
 .github/workflows/   CI: build, auto-tag, release
 ```
