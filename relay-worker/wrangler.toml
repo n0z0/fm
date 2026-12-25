@@ -1,6 +1,6 @@
 # Konfigurasi Cloudflare Workers untuk relay Drive FM.
 # Deploy: npx wrangler deploy   (lihat relay-worker/README.md)
-name = "drivefm-relay"
+name = "fm"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 

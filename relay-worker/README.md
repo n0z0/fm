@@ -12,10 +12,7 @@ Relay ini punya fungsi yang sama dengan `relay-server/` (versi Node), tetapi ber
 ## Langkah 1 — Akun Cloudflare
 
 1. Daftar gratis di <https://dash.cloudflare.com/sign-up>.
-2. Buka menu **Workers & Pages**. Pada kunjungan pertama, Anda diminta memilih **subdomain workers.dev**, misalnya `budi`. Alamat relay Anda nanti menjadi:
-   ```
-   https://drivefm-relay.budi.workers.dev
-   ```
+2. Buka **Workers & Pages → Create application → Start with Hello World!**, beri nama Worker **`fm`**, lalu klik **Deploy**. Langkah ini sekaligus membuat subdomain workers.dev Anda. Alamat yang muncul, misalnya `https://fm.budi.workers.dev`, adalah alamat relay. Nama Worker harus sama dengan `name` di `wrangler.toml` (saat ini `fm`); GitHub Actions nanti mengganti isi Worker Hello World ini dengan kode relay.
 3. Catat **Account ID**. Lokasinya di halaman **Workers & Pages**, kolom kanan, atau di URL dashboard `dash.cloudflare.com/<ACCOUNT_ID>/...`.
 
 ## Langkah 2 — Kredensial Google
@@ -27,7 +24,7 @@ Relay ini punya fungsi yang sama dengan `relay-server/` (versi Node), tetapi ber
    - Di **Test users**, tambahkan akun Gmail yang akan dipakai di TV.
 4. **Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**
-   - Authorized redirect URIs: `https://drivefm-relay.budi.workers.dev/oauth2callback` (ganti `budi` dengan subdomain Anda)
+   - Authorized redirect URIs: `https://fm.budi.workers.dev/oauth2callback` (ganti `budi` dengan subdomain Anda)
 5. Catat **Client ID** dan **Client secret**.
 
 > Selama consent screen berstatus *Testing*, login di TV kedaluwarsa setiap 7 hari dan harus diulang. Agar tidak kedaluwarsa, klik **Publish app** (status *In production*). Untuk pemakaian pribadi, verifikasi Google tidak wajib. Google hanya menampilkan peringatan "aplikasi belum diverifikasi" saat login, yang bisa dilewati lewat *Advanced → Go to …*.
@@ -49,7 +46,7 @@ Relay ini punya fungsi yang sama dengan `relay-server/` (versi Node), tetapi ber
    | `GOOGLE_CLIENT_ID` | Client ID Google |
    | `GOOGLE_CLIENT_SECRET` | Client secret Google |
 
-3. Masih di halaman yang sama, buka tab **Variables** dan tambahkan `RELAY_URL` = `https://drivefm-relay.budi.workers.dev`. Alamat ini akan ditanam ke aplikasi, jadi TV tidak perlu diisi manual.
+3. Masih di halaman yang sama, buka tab **Variables** dan tambahkan `RELAY_URL` = `https://fm.budi.workers.dev`. Alamat ini akan ditanam ke aplikasi, jadi TV tidak perlu diisi manual.
 4. Buka tab **Actions → Build & Release → Run workflow**, atau cukup push commit apa saja ke `main`. Job **deploy-worker** akan men-deploy Worker dan memasang kredensial Google. Job **build** akan membuat `.wgt` baru yang sudah berisi alamat relay.
 
 ### Cara B: dari komputer sendiri (butuh Node.js)
@@ -65,7 +62,7 @@ npx wrangler secret put GOOGLE_CLIENT_SECRET  # tempel Client secret
 
 ## Langkah 4 — Cek
 
-Buka `https://drivefm-relay.budi.workers.dev/health` di browser. Hasilnya harus:
+Buka `https://fm.budi.workers.dev/health` di browser. Hasilnya harus:
 
 ```json
 {"ok":true,"configured":true,"runtime":"cloudflare-workers"}
@@ -76,7 +73,7 @@ Kalau `configured` bernilai `false`, berarti secret Google belum terpasang. Ulan
 ## Langkah 5 — Pakai di TV
 
 1. Buka **Drive FM** lalu pilih **Hubungkan Google Drive**.
-2. Bila diminta, isi **Server relay** dengan `https://drivefm-relay.budi.workers.dev`. Tidak perlu bila Anda sudah mengisi variable `RELAY_URL`.
+2. Bila diminta, isi **Server relay** dengan `https://fm.budi.workers.dev`. Tidak perlu bila Anda sudah mengisi variable `RELAY_URL`.
 3. Pindai QR dengan HP, login Google, lalu izinkan akses. TV akan tersambung otomatis.
 
 ## Streaming video: dua pilihan
@@ -91,7 +88,7 @@ Login, daftar file, gambar, dan dokumen tidak terpengaruh pilihan ini.
 ## Pertanyaan umum
 
 **`*.workers.dev` tidak bisa dibuka dari ISP saya.**
-Hubungkan domain sendiri ke Worker: **Workers & Pages → drivefm-relay → Settings → Domains & Routes → Add Custom Domain**. Setelah itu ganti juga redirect URI di Google dan alamat relay di aplikasi.
+Hubungkan domain sendiri ke Worker: **Workers & Pages → fm → Settings → Domains & Routes → Add Custom Domain**. Setelah itu ganti juga redirect URI di Google dan alamat relay di aplikasi.
 
 **Apakah token saya tersimpan di Cloudflare?**
 Hanya sebentar. Hasil login disimpan di Durable Object maksimal 10 menit sampai diambil TV, lalu langsung dihapus. Tiket stream tidak disimpan di mana pun: isinya refresh token yang dienkripsi (AES-GCM) dan hanya bisa dibuka oleh Worker Anda sendiri.
