@@ -25,6 +25,8 @@ function overlay(cls) {
 /**
  * Menu aksi. items: [{ label, icon?, action: fn, danger?, hint? } | null (pemisah)]
  */
+const CLOSE_ICON = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
+
 export function menu(title, items, subtitle) {
   return new Promise(resolve => {
     const ov = overlay();
@@ -33,10 +35,10 @@ export function menu(title, items, subtitle) {
     const box = h('div', { class: 'menu' },
       h('div', { class: 'menu-title' }, title),
       subtitle ? h('div', { class: 'menu-sub' }, subtitle) : null,
-      h('div', { class: 'menu-items' }, items.filter(Boolean).map(it =>
+      h('div', { class: 'menu-items' }, items.filter(Boolean).concat([{ label: 'Tutup', icon: CLOSE_ICON, cancel: true }]).map(it =>
         h('button', {
           class: 'menu-item focusable' + (it.danger ? ' danger' : ''),
-          onclick: () => { close(true); setTimeout(() => it.action && it.action(), 0); },
+          onclick: () => { close(!it.cancel); setTimeout(() => it.action && it.action(), 0); },
         },
         it.icon ? h('span', { class: 'mi-icon', html: it.icon }) : null,
         h('span', { class: 'mi-label' }, it.label),

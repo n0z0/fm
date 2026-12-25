@@ -1,14 +1,16 @@
 // Pemutar video & audio.
 //  - TV Samsung: webapis.avplay (dukung MKV/AVI/HEVC, trek audio & subtitle tertanam)
 //  - Lainnya   : elemen <video>/<audio> HTML5
-// Resume otomatis, seek bertahap, playlist (file media lain di folder yang sama).
+// Resume otomatis, seek bertahap, playlist (file media lain di folder yang sama),
+// subtitle eksternal .srt/.vtt bernama sama di folder yang sama.
 import { h, formatTime, formatSize, errMsg } from '../util.js';
 import { pushLayer, popLayer } from '../nav.js';
 import { hasAvplay, screenSize } from '../platform.js';
 import { settings } from '../settings.js';
-import { toast } from '../ui/dialogs.js';
-import { fileIcon } from '../filetypes.js';
+import { toast, menu } from '../ui/dialogs.js';
+import { fileIcon, ICONS } from '../filetypes.js';
 import * as drive from '../drive.js';
+import { matchSubtitles, loadSubtitle, cuesAt } from './subtitles.js';
 
 // ------------------------------------------------------------------- resume
 const RKEY = 'dfm.resume';
@@ -137,17 +139,26 @@ class AvplayEngine {
 // ------------------------------------------------------------------- player
 /**
  * Buka pemutar. items = playlist (semua video ATAU audio), index = yang dipilih.
+ * opts.subFiles = file .srt/.vtt di folder yang sama (untuk subtitle eksternal).
  */
-export function openPlayer(items, index, mode) {
+export function openPlayer(items, index, mode, opts) {
   const isAudio = mode === 'audio';
+  const subFiles = (opts && opts.subFiles) || [];
   let i = index;
   let engine = null;
   let forceHtml5 = false;
   let dur = 0, cur = 0;
   let osdTimer = null;
   let seekTarget = null, seekTimer = null, seekPresses = 0, lastSeekAt = 0;
-  let audioIdx = 0, subIdx = -1;
+  let audioIdx = 0;
   let closed = false;
+  // Subtitle: sel = { type: 'auto' | 'off' | 'ext' | 'emb', ... }
+  let extSubs = [];          // [{ item, label }] untuk video saat ini
+  let subSel = { type: 'auto' };
+  let extCues = null;        // cue subtitle eksternal yang aktif
+  let subOffset = 0;         // detik; positif = subtitle muncul lebih lambat
+  let lastT = 0, lastAt = 0, subHtml = '';
+  let subLoadSeq = 0;
 
   const stage = h('div', { class: 'pl-stage' });
   const title = h('div', { class: 'pl-title' });
@@ -163,9 +174,12 @@ export function openPlayer(items, index, mode) {
   const errBox = h('div', { class: 'pl-error' });
   const hint = h('div', { class: 'pl-hint' },
     'OK putar/jeda   ◀ ▶ mundur/maju   ▲ ▼ ', isAudio ? 'lagu sebelumnya/berikutnya' : 'video sebelumnya/berikutnya',
-    isAudio ? null : ['   ', h('b', { class: 'k-green' }, '■'), ' subtitle   ', h('b', { class: 'k-blue' }, '■'), ' audio'],
-    '   ', h('b', { class: 'k-red' }, '■'), ' dari awal');
+    isAudio ? null : ['   ', h('b', { class: 'k-green' }, '■'), ' subtitle   ', h('b', { class: 'k-yellow' }, '■'), ' atur subtitle   ', h('b', { class: 'k-blue' }, '■'), ' audio'],
+    '   ', h('b', { class: 'k-red' }, '■'), ' dari awal   Tahan OK = menu / kembali');
+  const backBtn = h('button', { class: 'v-back focusable', onclick: e => { e.stopPropagation(); close(); } },
+    h('span', { html: ICONS.back }), h('span', null, 'Kembali'));
   const osd = h('div', { class: 'pl-osd' },
+    backBtn,
     h('div', { class: 'pl-top' }, title, sub),
     h('div', { class: 'pl-bottom' }, h('div', { class: 'pl-row' }, tCur, bar, tDur), hint));
 
@@ -183,12 +197,13 @@ export function openPlayer(items, index, mode) {
   }
 
   const events = {
-    time(t) { cur = t; if (seekTarget === null) render(); },
+    time(t) { cur = t; lastT = t; lastAt = Date.now(); if (seekTarget === null) render(); },
     duration(d) { if (isFinite(d)) { dur = d; render(); } },
     buffering(b) { spinner.style.display = b ? '' : 'none'; },
     state(s) { root.classList.toggle('paused', s === 'paused'); if (s === 'paused') showOsd(true); },
     ended() { save(true); if (i + 1 < items.length) go(i + 1); else close(); },
     subtitle(text, durMs) {
+      if (subSel.type === 'ext' || subSel.type === 'off') return; // subtitle tertanam diabaikan
       subtitle.innerHTML = '';
       subtitle.textContent = (text || '').replace(/<[^>]+>/g, '');
       clearTimeout(subtitle._t);
@@ -236,11 +251,12 @@ export function openPlayer(items, index, mode) {
   async function start(retry) {
     const it = items[i];
     errBox.textContent = '';
-    subtitle.textContent = '';
+    subtitle.textContent = ''; subHtml = '';
     title.textContent = it.name;
     sub.textContent = (items.length > 1 ? (i + 1) + ' / ' + items.length + '  ·  ' : '') + formatSize(it.size);
     cur = 0; dur = it.duration ? it.duration / 1000 : 0; render();
-    audioIdx = 0; subIdx = -1;
+    audioIdx = 0;
+    if (!retry) setupSubtitles(it);
     if (plist) {
       Array.prototype.forEach.call(plist.children, (c, k) => c.classList.toggle('active', k === i));
       const a = plist.children[i];
@@ -299,21 +315,125 @@ export function openPlayer(items, index, mode) {
     toast('Audio: ' + t.audio[audioIdx].label);
   }
 
-  function cycleSubtitle() {
+  // ---------------------------------------------------------- subtitle
+  function setupSubtitles(it) {
+    subLoadSeq++;
+    extCues = null; subOffset = 0;
+    extSubs = isAudio ? [] : matchSubtitles(it, subFiles, items.length);
+    subSel = { type: 'auto' };
+    applySubSize();
+    if (extSubs.length) selectSub({ type: 'ext', idx: 0 }, true);
+  }
+
+  /** Pilihan subtitle: eksternal, tertanam (bila mesin mendukung), lalu mati. */
+  function subOptions() {
+    const opts = extSubs.map((s, k) => ({ type: 'ext', idx: k, label: s.label }));
     const t = engine && engine.tracks && engine.tracks();
-    if (!t || !t.text.length) return toast('Tidak ada subtitle tertanam');
-    subIdx = subIdx + 1 >= t.text.length ? -1 : subIdx + 1;
-    if (subIdx < 0) { engine.silentSubtitle(true); subtitle.textContent = ''; toast('Subtitle: mati'); return; }
-    engine.silentSubtitle(false);
-    engine.selectTrack('TEXT', t.text[subIdx].index);
-    toast('Subtitle: ' + t.text[subIdx].label);
+    if (t) t.text.forEach((tr, k) => opts.push({ type: 'emb', idx: k, index: tr.index, label: tr.label + ' (tertanam)' }));
+    opts.push({ type: 'off', label: 'Mati' });
+    return opts;
+  }
+
+  function sameSel(a, b) { return a.type === b.type && (a.idx === undefined || a.idx === b.idx); }
+
+  async function selectSub(sel, quiet) {
+    // Menu lama bisa masih terbuka setelah pindah video: abaikan pilihan yang sudah tidak ada.
+    if (sel.type === 'ext' && !extSubs[sel.idx]) return;
+    subSel = sel;
+    subtitle.innerHTML = ''; subHtml = '';
+    if (sel.type === 'emb') {
+      extCues = null;
+      if (engine && engine.silentSubtitle) engine.silentSubtitle(false);
+      if (engine && engine.selectTrack) engine.selectTrack('TEXT', sel.index);
+      if (!quiet) toast('Subtitle: ' + sel.label);
+      return;
+    }
+    if (engine && engine.silentSubtitle) engine.silentSubtitle(true);
+    if (sel.type === 'off') { extCues = null; if (!quiet) toast('Subtitle: mati'); return; }
+    // eksternal
+    const s = extSubs[sel.idx];
+    const seq = ++subLoadSeq;
+    extCues = null;
+    try {
+      const cues = await loadSubtitle(s.item);
+      if (seq !== subLoadSeq || closed) return;
+      extCues = cues;
+      toast('Subtitle: ' + s.label);
+    } catch (e) {
+      if (seq !== subLoadSeq || closed) return;
+      toast('Gagal memuat subtitle ' + s.item.name + ': ' + errMsg(e), { error: true });
+    }
+  }
+
+  function cycleSubtitle() {
+    const opts = subOptions();
+    if (opts.length === 1) return toast('Tidak ada subtitle untuk video ini');
+    const k = opts.findIndex(o => sameSel(o, subSel));
+    // Dari 'auto' (tertanam bawaan): mulai dari pilihan pertama
+    selectSub(opts[k < 0 ? 0 : (k + 1) % opts.length]);
+  }
+
+  function shiftSub(delta) {
+    subOffset = Math.round((subOffset + delta) * 10) / 10;
+    toast('Geser subtitle: ' + (subOffset > 0 ? '+' : '') + subOffset.toFixed(1).replace('.', ',') + ' dtk' +
+      (subOffset > 0 ? ' (lebih lambat)' : subOffset < 0 ? ' (lebih awal)' : ''));
+    subHtml = null; // paksa render ulang
+  }
+
+  const SIZES = [['s', 'Kecil'], ['m', 'Sedang'], ['l', 'Besar'], ['xl', 'Sangat besar']];
+  function applySubSize() {
+    const v = settings.get('subtitleSize') || 'm';
+    SIZES.forEach(([k]) => subtitle.classList.toggle('size-' + k, k === v));
+  }
+
+  function subMenu() {
+    if (isAudio) return showOsd();
+    const opts = subOptions();
+    const sizeNow = settings.get('subtitleSize') || 'm';
+    const sizeLabel = (SIZES.find(x => x[0] === sizeNow) || SIZES[1])[1];
+    const offLabel = (subOffset > 0 ? '+' : '') + subOffset.toFixed(1).replace('.', ',') + ' dtk';
+    menu('Subtitle', [
+      ...opts.map(o => ({ label: (sameSel(o, subSel) ? '✓  ' : '     ') + o.label, action: () => selectSub(o) })),
+      extCues ? { label: 'Muncul lebih awal (−0,5 dtk)', hint: offLabel, action: () => { shiftSub(-0.5); subMenu(); } } : null,
+      extCues ? { label: 'Muncul lebih lambat (+0,5 dtk)', hint: offLabel, action: () => { shiftSub(0.5); subMenu(); } } : null,
+      extCues && subOffset ? { label: 'Kembalikan waktu semula', action: () => shiftSub(-subOffset) } : null,
+      { label: 'Ukuran teks', hint: sizeLabel, action: () => {
+        const k = SIZES.findIndex(x => x[0] === sizeNow);
+        settings.set('subtitleSize', SIZES[(k + 1) % SIZES.length][0]);
+        applySubSize(); subMenu();
+      } },
+    ], subFiles.length || opts.length > 1 ? null : 'Letakkan file .srt bernama sama dengan video di folder yang sama, mis. Film.mkv + Film.srt atau Film.id.srt');
+  }
+
+  // Render subtitle eksternal; waktu diinterpolasi di antara laporan mesin.
+  const subTimer = setInterval(() => {
+    if (closed) { clearInterval(subTimer); return; }
+    if (!extCues || subSel.type !== 'ext') return;
+    let t = lastT;
+    if (engine && !engine.paused() && lastAt) t += Math.min(1.5, (Date.now() - lastAt) / 1000);
+    if (seekTarget !== null) t = seekTarget;
+    const html = cuesAt(extCues, t - subOffset).map(c => c.html).join('<br>');
+    if (html !== subHtml) { subHtml = html; subtitle.innerHTML = html; }
+  }, 100);
+
+  /** Menu pemutar (tahan OK): pengganti tombol Kembali yang rusak, dll. */
+  function playerMenu() {
+    menu(items[i] ? items[i].name : 'Pemutar', [
+      { label: 'Kembali ke folder', icon: ICONS.back, action: () => close() },
+      { label: engine && engine.paused() ? 'Putar' : 'Jeda', action: () => { if (engine) engine.toggle(); showOsd(); } },
+      !isAudio ? { label: 'Subtitle…', action: () => subMenu() } : null,
+      !isAudio ? { label: 'Ganti trek audio', action: () => cycleAudio() } : null,
+      { label: 'Putar dari awal', action: () => { if (engine) { engine.seek(0); cur = 0; render(); } } },
+      i + 1 < items.length ? { label: (isAudio ? 'Lagu' : 'Video') + ' berikutnya', action: () => go(i + 1) } : null,
+      i > 0 ? { label: (isAudio ? 'Lagu' : 'Video') + ' sebelumnya', action: () => go(i - 1) } : null,
+    ]);
   }
 
   function close() {
     if (closed) return;
     closed = true;
     save();
-    clearTimeout(osdTimer); clearTimeout(seekTimer);
+    clearTimeout(osdTimer); clearTimeout(seekTimer); clearInterval(subTimer);
     if (engine) engine.destroy();
     document.removeEventListener('visibilitychange', onVis);
     document.body.classList.remove('avplaying');
@@ -335,7 +455,9 @@ export function openPlayer(items, index, mode) {
         case 'red': if (engine) { engine.seek(0); cur = 0; render(); toast('Diputar dari awal'); } break;
         case 'green': cycleSubtitle(); break;
         case 'blue': cycleAudio(); break;
-        case 'info': case 'yellow': showOsd(); break;
+        case 'yellow': subMenu(); break;
+        case 'menu': playerMenu(); break;
+        case 'info': showOsd(); break;
         case 'back': case 'stop':
           if (a === 'back' && seekTarget !== null) { clearTimeout(seekTimer); seekTarget = null; render(); break; }
           close(); break;

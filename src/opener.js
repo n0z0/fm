@@ -8,6 +8,7 @@ import { settings, relayUrl } from './settings.js';
 import { appFor, KIND_LABEL } from './filetypes.js';
 import { openGallery } from './viewers/gallery.js';
 import { openPlayer } from './viewers/player.js';
+import { SUB_RE } from './viewers/subtitles.js';
 import { openOffice } from './viewers/office.js';
 import { toast, menu } from './ui/dialogs.js';
 import { errMsg, tz } from './util.js';
@@ -81,7 +82,8 @@ export async function openItem(item, siblings, opts) {
     }
     case 'video': {
       const list = siblings.filter(x => x.kind === 'video');
-      return openPlayer(list, Math.max(0, list.indexOf(item)), 'video');
+      const subFiles = siblings.filter(x => x.kind !== 'folder' && SUB_RE.test(x.name || ''));
+      return openPlayer(list, Math.max(0, list.indexOf(item)), 'video', { subFiles });
     }
     case 'music': {
       const list = siblings.filter(x => x.kind === 'audio');

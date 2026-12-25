@@ -1,7 +1,8 @@
 // Galeri: lihat gambar dalam folder, geser kiri/kanan, zoom, putar, slideshow.
 import { h, clear, formatSize, formatDate, errMsg } from '../util.js';
 import { pushLayer, popLayer } from '../nav.js';
-import { toast } from '../ui/dialogs.js';
+import { toast, menu } from '../ui/dialogs.js';
+import { ICONS } from '../filetypes.js';
 import { settings } from '../settings.js';
 import { screenSize } from '../platform.js';
 import * as drive from '../drive.js';
@@ -50,8 +51,10 @@ export function openGallery(items, index) {
   const strip = h('div', { class: 'gal-strip' });
   const hint = h('div', { class: 'gal-hint' },
     '◀ ▶ geser   ▲ zoom   OK info   ', h('b', { class: 'k-yellow' }, '■'), ' slideshow   ',
-    h('b', { class: 'k-red' }, '■'), ' putar   ', h('b', { class: 'k-green' }, '■'), ' kualitas asli');
-  const osd = h('div', { class: 'gal-osd' }, h('div', { class: 'gal-top' }, title, counter), meta, strip, hint);
+    h('b', { class: 'k-red' }, '■'), ' putar   ', h('b', { class: 'k-green' }, '■'), ' kualitas asli   Tahan OK = menu / kembali');
+  const backBtn = h('button', { class: 'v-back focusable', onclick: e => { e.stopPropagation(); close(); } },
+    h('span', { html: ICONS.back }), h('span', null, 'Kembali'));
+  const osd = h('div', { class: 'gal-osd' }, backBtn, h('div', { class: 'gal-top' }, title, counter), meta, strip, hint);
   const root = h('div', { class: 'viewer gallery' }, img, spinner, err, osd);
   document.body.appendChild(root);
 
@@ -158,6 +161,14 @@ export function openGallery(items, index) {
         case 'next': case 'ff': go(i + 1); break;
         case 'prev': case 'rw': go(i - 1); break;
         case 'back': case 'stop': close(); break;
+        case 'menu':
+          menu(items[i] ? items[i].name : 'Galeri', [
+            { label: 'Kembali ke folder', icon: ICONS.back, action: () => close() },
+            { label: 'Slideshow mulai/berhenti', action: () => toggleSlideshow() },
+            { label: 'Putar 90°', action: () => { rot = (rot + 90) % 360; applyTransform(); } },
+            { label: 'Kualitas asli', action: () => load(true) },
+          ]);
+          break;
       }
       return true;
     },

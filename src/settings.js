@@ -22,6 +22,7 @@ const defaults = {
   sort: 'name',            // 'name' | 'modified' | 'size'
   showHidden: false,
   slideshowSec: 5,
+  subtitleSize: 'm',       // 's' | 'm' | 'l' | 'xl'
 };
 
 let data = Object.assign({}, defaults);

@@ -5,7 +5,7 @@ File manager untuk **Tizen OS** (dioptimalkan untuk TV Samsung, tetap bisa dipak
 | Jenis file | Dibuka dengan |
 |---|---|
 | Gambar (jpg, png, gif, webp, heic, …) | **Galeri**: geser kiri/kanan, zoom, putar, slideshow, filmstrip |
-| Video (mp4, mkv, avi, mov, ts, webm, …) | **Pemutar video**: AVPlay native Samsung (MKV/HEVC, subtitle & trek audio tertanam) atau HTML5, lanjut dari posisi terakhir, playlist satu folder |
+| Video (mp4, mkv, avi, mov, ts, webm, …) | **Pemutar video**: AVPlay native Samsung (MKV/HEVC, subtitle & trek audio tertanam) atau HTML5, subtitle eksternal `.srt`/`.vtt` bernama sama di folder yang sama (`Film.srt`, `Film.id.srt`), lanjut dari posisi terakhir, playlist satu folder |
 | Audio (mp3, flac, m4a, ogg, wav, …) | **Pemutar musik** dengan daftar putar |
 | PDF | **Office viewer** (pdf.js) |
 | DOCX | Office viewer (mammoth), atau konversi Google agar tampilan lebih presisi |
@@ -165,14 +165,17 @@ TV Samsung 2023 ke atas (Tizen 7+) butuh sertifikat Samsung. TizenBrew Installer
 | Tombol | Daftar file | Galeri | Pemutar | Dokumen |
 |---|---|---|---|---|
 | OK | buka | info | putar/jeda | halaman berikutnya |
-| Tahan OK / 🔴 Merah / Tools | menu file | putar gambar | dari awal | ke halaman 1 |
+| Tahan OK | menu file | menu (Kembali, slideshow…) | menu (Kembali, subtitle, audio…) | menu (Kembali) |
+| 🔴 Merah / Tools | menu file | putar gambar | dari awal | ke halaman 1 |
 | 🟢 Hijau | menu folder (folder baru, tempel, urutkan…) | kualitas asli | subtitle | — |
-| 🟡 Kuning | grid ↔ daftar | slideshow | — | zoom pas lebar/tinggi |
+| 🟡 Kuning | grid ↔ daftar | slideshow | pengaturan subtitle (bahasa, geser waktu, ukuran) | zoom pas lebar/tinggi |
 | 🔵 Biru | cari di Drive | — | trek audio | sheet berikutnya |
 | ◀ ▶ | pindah | gambar sebelumnya/berikutnya | mundur/maju (makin cepat bila ditekan berulang) | halaman |
 | ▲ ▼ | pindah | zoom (▲) | file sebelumnya/berikutnya | gulir |
 | CH± / ⏮⏭ | halaman daftar | gambar | file | halaman/sheet |
 | Kembali | naik folder, tekan 2× untuk keluar | tutup | tutup | tutup |
+
+Tombol Kembali di remote rusak? Pakai tombol **◀ Kembali** di layar (kiri atas daftar file, kanan atas pemutar/galeri, kiri atas dokumen), pilihan **Kembali ke folder** di menu Tahan OK, atau **Tutup** di setiap menu.
 
 ## Keamanan & privasi
 

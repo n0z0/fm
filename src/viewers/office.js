@@ -7,6 +7,8 @@
 //  Teks/kode         -> tampilan teks
 import { h, clear, loadScript, errMsg, extOf, blobToArrayBuffer, blobToText } from '../util.js';
 import { pushLayer, popLayer } from '../nav.js';
+import { menu } from '../ui/dialogs.js';
+import { ICONS } from '../filetypes.js';
 import { settings } from '../settings.js';
 import { isSignedIn } from '../auth.js';
 import * as drive from '../drive.js';
@@ -54,7 +56,9 @@ export function openOffice(item) {
   const body = h('div', { class: 'doc-body' });
   const loading = h('div', { class: 'doc-loading' }, h('div', { class: 'spinner' }), h('div', { class: 'doc-loading-msg' }, 'Membuka dokumen…'));
   const root = h('div', { class: 'viewer office' },
-    h('div', { class: 'doc-bar' }, title, status, tools), body, loading);
+    h('div', { class: 'doc-bar' },
+      h('button', { class: 'v-back focusable', onclick: () => close() }, h('span', { html: ICONS.back }), h('span', null, 'Kembali')),
+      title, status, tools), body, loading);
   document.body.appendChild(root);
 
   function setLoading(msg) {
@@ -85,6 +89,11 @@ export function openOffice(item) {
     root,
     onKey(a) {
       if (a === 'back' || a === 'stop') { close(); return true; }
+      if (a === 'menu') {
+        menu(item.name, [{ label: 'Kembali ke folder', icon: ICONS.back, action: () => close() }],
+          'Tahan OK kapan saja untuk membuka menu ini');
+        return true;
+      }
       if (keyHandler && keyHandler(a) === true) return true;
       const page = body.clientHeight * 0.85;
       switch (a) {

@@ -37,7 +37,8 @@ export function initApp() {
   el.empty = h('div', { class: 'empty' });
   el.main = h('main', { class: 'main' },
     h('div', { class: 'toolbar' },
-      h('button', { class: 'tb-btn focusable', title: 'Naik satu folder', html: ICONS.up, onclick: () => goBack() }),
+      el.backBtn = h('button', { class: 'tb-btn tb-back focusable', title: 'Kembali ke folder sebelumnya', onclick: () => goBack() },
+        h('span', { class: 'tb-ico', html: ICONS.back }), h('span', null, 'Kembali')),
       el.crumbs,
       el.count,
       h('button', { class: 'tb-btn focusable', title: 'Segarkan', html: ICONS.refresh, onclick: () => reload() }),
@@ -180,6 +181,7 @@ function goBack() {
 }
 
 function renderCrumbs() {
+  if (el.backBtn) el.backBtn.classList.toggle('dim', stack.length <= 1);
   clear(el.crumbs);
   stack.forEach((l, k) => {
     if (k) el.crumbs.append(h('span', { class: 'crumb-sep' }, '›'));
@@ -370,6 +372,7 @@ function folderTarget() {
 function itemMenu(it) {
   const isDrive = it.src === 'drive';
   const acts = [
+    stack.length > 1 ? { label: 'Kembali ke folder sebelumnya', icon: ICONS.back, action: () => goBack() } : null,
     { label: it.isDir ? 'Buka folder' : 'Buka', action: () => activate(it) },
     !it.isDir ? { label: 'Buka dengan…', action: () => openWithMenu(it, null, items) } : null,
     isDrive && !it.isDir ? { label: 'Unduh ke perangkat', icon: ICONS.download, action: () => downloadItem(it) } : null,
@@ -387,6 +390,7 @@ function itemMenu(it) {
 
 function folderMenu() {
   menu(loc.title, [
+    stack.length > 1 ? { label: 'Kembali ke folder sebelumnya', icon: ICONS.back, action: () => goBack() } : null,
     canWriteHere() ? { label: 'Folder baru', action: () => newFolder() } : null,
     clipboard && canWriteHere() ? { label: 'Tempel di sini (' + clipboard.items.length + ' item)', action: () => paste(folderTarget()) } : null,
     clipboard ? { label: 'Kosongkan clipboard', action: () => { clipboard = null; toast('Clipboard dikosongkan'); } } : null,
