@@ -51,8 +51,15 @@ jobs:
       - name: Build aplikasi
         env:
           APP_VERSION: ${{ steps.ver.outputs.version }}
-          RELAY_URL: ${{ vars.RELAY_URL }}
-        run: npm run build
+          # Variable RELAY_URL (disarankan) atau, bila kosong, Secret RELAY_URL.
+          RELAY_URL: ${{ vars.RELAY_URL || secrets.RELAY_URL }}
+        run: |
+          if [ -z "$RELAY_URL" ]; then
+            echo "::warning::RELAY_URL belum diisi (Settings → Secrets and variables → Actions → Variables). Alamat relay harus diisi manual di aplikasi."
+          else
+            echo "Alamat relay ditanam ke aplikasi."
+          fi
+          npm run build
 
       - name: Cache Tizen Studio CLI
         id: cache-tizen
