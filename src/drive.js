@@ -50,8 +50,12 @@ async function request(url, opts, retried) {
       const j = await r.json();
       if (j.error) msg = j.error.message || msg;
     } catch (e) { /* abaikan */ }
+    if (r.status === 403 && /insufficient authentication scope|insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(msg)) {
+      msg = 'Akses Google Drive belum diizinkan. Keluar lalu login ulang, dan centang izin Google Drive di layar persetujuan Google.';
+    }
     const err = new Error(msg);
     err.status = r.status;
+    if (/Akses Google Drive belum diizinkan/.test(msg)) err.scope = true;
     throw err;
   }
   return r;

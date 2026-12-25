@@ -217,7 +217,11 @@ async function reload(keepFocus, focusItem) {
     else if (!items.length && !isInModal()) focusFirstInMain();
   } catch (e) {
     if (seq !== loadSeq) return;
-    showEmpty('Gagal memuat', errMsg(e), 'Coba lagi', () => reload());
+    if (e && e.scope) {
+      showEmpty('Izin Drive belum diberikan', errMsg(e), 'Login ulang', () => { signOut(); login(); });
+    } else {
+      showEmpty('Gagal memuat', errMsg(e), 'Coba lagi', () => reload());
+    }
   } finally {
     if (seq === loadSeq) { loading = false; el.list.classList.remove('loading'); updateCount(); }
   }

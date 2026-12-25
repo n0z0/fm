@@ -188,6 +188,19 @@ ${msg ? `<p class="err">${esc(msg)}</p>` : ''}
 <button type="submit">Lanjut login Google</button></form>`;
 }
 
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
+function hasDriveScope(scope) {
+  return String(scope || '').split(/\s+/).indexOf(DRIVE_SCOPE) !== -1;
+}
+
+function scopePage(code) {
+  return `<h1 class="err">Izin Google Drive belum dicentang</h1>
+<p>Login berhasil, tetapi akses ke Google Drive tidak diberikan sehingga Drive FM tidak bisa membaca file Anda.</p>
+<p>Tekan <b>Coba lagi</b>. Di layar izin Google, <b>centang kotak</b>
+"Lihat, edit, buat, dan hapus semua file Google Drive Anda" (atau "Pilih semua"), lalu tekan <b>Lanjutkan</b>.</p>
+<p><a href="/l/${esc(code)}"><button type="button">Coba lagi</button></a></p>`;
+}
+
 // -------------------------------------------------------------------- routes
 async function handle(req, res) {
   cors(res);
@@ -273,6 +286,14 @@ async function handle(req, res) {
     if (!t.ok || !t.data.refresh_token) {
       pair.status = 'error'; pair.error = t.data.error || 'no_refresh_token';
       return sendHtml(res, 400, 'Gagal', `<h1 class="err">Gagal menukar token</h1><p><code>${esc(pair.error)}</code></p>`);
+    }
+    if (!hasDriveScope(t.data.scope)) {
+      // Izin Drive tidak dicentang: cabut token, TV tetap menunggu, minta ulang.
+      fetch('https://oauth2.googleapis.com/revoke', { method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: t.data.refresh_token }) }).catch(() => {});
+      pair.status = 'opened';
+      return sendHtml(res, 403, 'Izin Drive belum diberikan', scopePage(code));
     }
     const info = decodeJwtPayload(t.data.id_token || '');
     pair.result = {
