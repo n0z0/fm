@@ -53,15 +53,14 @@
 
   <h2>Pasang di TV Samsung</h2>
   <div class="card">
-    <p class="note">TV Samsung <b>tidak bisa</b> memasang file .wgt yang diunduh lewat browser TV. Pemasangan dilakukan dari PC lewat Developer Mode.</p>
+    <p class="note">TV Samsung <b>tidak bisa</b> memasang file .wgt yang diunduh lewat browser TV. Pemasangan dilakukan sekali dari laptop.</p>
     <ol>
-      <li>Di TV buka <b>Apps</b>, ketik <code>12345</code> dengan remote, aktifkan <b>Developer Mode</b>, isi IP PC Anda, lalu restart TV.</li>
-      <li>Di PC, pasang <a href="https://developer.tizen.org/development/tizen-studio/download">Tizen Studio</a> atau versi CLI-nya.</li>
-      <li>Unduh <a href="https://github.com/n0z0/fm/releases/latest/download/DriveFM.wgt">DriveFM.wgt</a>, lalu jalankan:
-<pre>sdb connect &lt;IP-TV&gt;
-tizen install -n DriveFM.wgt -t &lt;nama-perangkat&gt;   # nama dari: sdb devices</pre></li>
+      <li>Di TV buka <b>Apps</b>, ketik <code>12345</code> dengan remote, nyalakan <b>Developer mode</b>, isi <b>Host PC IP</b> dengan IP laptop, lalu restart TV.</li>
+      <li>Di laptop, unduh dan jalankan <a href="https://github.com/reisxd/TizenBrewInstaller/releases/latest">TizenBrew Installer</a> (Windows, macOS, Linux), lalu hubungkan ke TV.</li>
+      <li>TV 2023 ke atas (Tizen 7+): ikuti petunjuk masuk akun Samsung. Sertifikat dibuat otomatis.</li>
+      <li>Pilih pemasangan dari GitHub dan ketik <code>n0z0/fm</code>. Versi terbaru langsung terpasang.</li>
     </ol>
-    <p class="muted">TV asli hanya menerima .wgt yang ditandatangani sertifikat Samsung milik Anda. Lihat README bagian Sertifikat.</p>
+    <p class="muted">Pakai opsi GitHub, bukan pilih file lokal. Untuk memperbarui, ulangi langkah 4. Alternatif tanpa TizenBrew: <code>tizen install -n DriveFM.wgt</code> dari Tizen Studio.</p>
   </div>
 </main>
 </body>
