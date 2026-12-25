@@ -113,6 +113,8 @@ jobs:
         run: |
           V="${{ steps.ver.outputs.version }}"
           (cd relay-server && zip -q -r "../dist/drivefm-relay-v$V.zip" server.js package.json Dockerfile .env.example)
+          # Nama tetap agar link .../releases/latest/download/DriveFM.wgt selalu ke versi terbaru
+          cp "dist/DriveFM-v$V.wgt" dist/DriveFM.wgt
           (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
       - uses: actions/upload-artifact@v4
@@ -166,3 +168,43 @@ jobs:
           # Kirim kredensial Google ke Worker (disimpan terenkripsi di Cloudflare).
           if [ -n "$GOOGLE_CLIENT_ID" ]; then printf '%s' "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID; fi
           if [ -n "$GOOGLE_CLIENT_SECRET" ]; then printf '%s' "$GOOGLE_CLIENT_SECRET" | npx wrangler secret put GOOGLE_CLIENT_SECRET; fi
+
+  # Terbitkan aplikasi web + halaman unduhan ke GitHub Pages.
+  # Sekali saja: Settings → Pages → Source = "GitHub Actions".
+  pages:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build aplikasi web
+        env:
+          RELAY_URL: ${{ vars.RELAY_URL || secrets.RELAY_URL }}
+        run: |
+          npm ci
+          npm run build
+          mkdir -p _site
+          cp web/index.html _site/
+          cp -r app _site/app
+          rm -f _site/app/config.xml _site/app/.project _site/app/.tproject
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy ke GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v4
