@@ -25,6 +25,9 @@
   code { padding:2px 6px; } pre { padding:14px 16px; overflow-x:auto; font-size:14px; }
   ol li, ul li { margin:6px 0; }
   .note { border-left:4px solid #fdd835; padding-left:14px; }
+  h3 { font-size:18px; margin:22px 0 6px; }
+  .step { color:#7aa9ff; font-weight:700; margin-right:6px; }
+  nav.toc a { margin-right:14px; }
   a { color:#7aa9ff; }
 </style>
 </head>
@@ -51,16 +54,75 @@
     <p class="muted">Di browser, yang tersedia adalah fitur Google Drive (jelajah, galeri, dokumen, video MP4/WebM). Akses file lokal/USB, pemutar native Samsung (MKV/HEVC), dan tombol warna remote hanya ada di versi aplikasi (.wgt).</p>
   </div>
 
-  <h2>Pasang di TV Samsung</h2>
+  <nav class="toc muted">Tata cara:
+    <a href="#pasang">Pasang di TV</a>
+    <a href="#login">Login Google Drive</a>
+    <a href="#update">Update</a>
+    <a href="#masalah">Mengatasi masalah</a>
+  </nav>
+
+  <h2 id="pasang">Pasang di TV Samsung</h2>
   <div class="card">
-    <p class="note">TV Samsung <b>tidak bisa</b> memasang file .wgt yang diunduh lewat browser TV. Pemasangan dilakukan sekali dari laptop.</p>
+    <p class="note">TV Samsung <b>tidak bisa</b> memasang file .wgt yang diunduh lewat browser TV. Pemasangan dilakukan sekali dari laptop (Windows, macOS, atau Linux) yang tersambung ke Wi-Fi yang sama dengan TV.</p>
+
+    <h3><span class="step">1</span>Cari IP laptop dan IP TV</h3>
+    <ul>
+      <li><b>IP laptop</b>: Windows, buka Command Prompt lalu ketik <code>ipconfig</code> (baris <i>IPv4 Address</i>). Linux: <code>hostname -I</code>. macOS: System Settings → Wi-Fi → Details.</li>
+      <li><b>IP TV</b>: Settings → General → Network → Network Status → IP Settings.</li>
+    </ul>
+
+    <h3><span class="step">2</span>Nyalakan Developer mode di TV</h3>
     <ol>
-      <li>Di TV buka <b>Apps</b>, ketik <code>12345</code> dengan remote, nyalakan <b>Developer mode</b>, isi <b>Host PC IP</b> dengan IP laptop, lalu restart TV.</li>
-      <li>Di laptop, unduh dan jalankan <a href="https://github.com/reisxd/TizenBrewInstaller/releases/latest">TizenBrew Installer</a> (Windows, macOS, Linux), lalu hubungkan ke TV.</li>
-      <li>TV 2023 ke atas (Tizen 7+): ikuti petunjuk masuk akun Samsung. Sertifikat dibuat otomatis.</li>
-      <li>Pilih pemasangan dari GitHub dan ketik <code>n0z0/fm</code>. Versi terbaru langsung terpasang.</li>
+      <li>Tekan <b>Home</b>, lalu buka <b>Apps</b>.</li>
+      <li>Saat layar Apps terbuka, ketik <code>1 2 3 4 5</code>. Remote tanpa tombol angka: tekan tombol <b>123</b> (atau tombol empat titik warna) untuk memunculkan keypad di layar. Bisa juga memakai remote di aplikasi <b>SmartThings</b> di HP.</li>
+      <li>Di jendela <b>Developer mode</b>, ubah ke <b>On</b>, isi <b>Host PC IP</b> dengan IP laptop, lalu pilih <b>OK</b>.</li>
+      <li><b>Restart TV</b>: tahan tombol power sampai TV mati dan menyala lagi, atau cabut kabel listrik 30 detik. Mematikan biasa belum cukup.</li>
     </ol>
-    <p class="muted">Pakai opsi GitHub, bukan pilih file lokal. Untuk memperbarui, ulangi langkah 4. Alternatif tanpa TizenBrew: <code>tizen install -n DriveFM.wgt</code> dari Tizen Studio.</p>
+
+    <h3><span class="step">3</span>Pasang lewat TizenBrew Installer</h3>
+    <ol>
+      <li>Unduh <a href="https://github.com/reisxd/TizenBrewInstaller/releases/latest">TizenBrew Installer</a> sesuai sistem operasi laptop, lalu jalankan. Biarkan jendela terminalnya terbuka.</li>
+      <li>Buka <code>http://localhost:8091/ui/dist/index.html</code> di browser laptop.</li>
+      <li>Masukkan <b>IP TV</b>, lalu sambungkan.</li>
+      <li>TV 2023 ke atas (Tizen 7+): ikuti petunjuk masuk akun Samsung. Sertifikat dibuat otomatis.</li>
+      <li>Pilih <b>Install from GitHub</b>, ketik <code>n0z0/fm</code>, lalu tunggu.</li>
+      <li>Tulisan <b>Package installed</b> tanpa pesan merah berarti berhasil. Pesan merah <i>Installation failed</i> berarti gagal; lihat <a href="#masalah">Mengatasi masalah</a>.</li>
+    </ol>
+    <p class="muted">Jangan pilih <i>Install TizenBrew</i> (tidak diperlukan) atau <i>Install from USB</i>.</p>
+
+    <h3><span class="step">4</span>Buka Drive FM di TV</h3>
+    <p>Aplikasi yang dipasang lewat Developer mode tidak otomatis muncul di baris Home. Cari ikon <b>folder kuning dengan awan</b> bernama <b>Drive FM</b> di:</p>
+    <ul>
+      <li><b>Recent apps</b> (aplikasi terakhir) di Home, atau</li>
+      <li><b>Apps</b> → gulir ke paling bawah, atau Apps → ikon roda gigi → pilih Drive FM → <b>Add to Home</b>.</li>
+    </ul>
+  </div>
+
+  <h2 id="login">Login Google Drive</h2>
+  <div class="card">
+    <ol>
+      <li>Di Drive FM, pilih <b>Hubungkan Google Drive</b>. QR code dan kode 6 huruf akan muncul.</li>
+      <li>Pindai QR dengan kamera HP (atau buka alamat yang tertera dan ketik kodenya), lalu pilih akun Google.</li>
+      <li>Kalau muncul <i>"Google hasn't verified this app"</i>, pilih <b>Advanced</b> → <b>Go to … (unsafe)</b>.</li>
+      <li><b>Penting:</b> di layar izin, <b>centang kotak</b> <i>"Lihat, edit, buat, dan hapus semua file Google Drive Anda"</i> (atau <b>Pilih semua</b>), lalu <b>Lanjutkan</b>. Tanpa centang ini Drive tidak bisa dibuka.</li>
+      <li>Setelah HP menampilkan <b>Berhasil terhubung</b>, TV otomatis masuk ke Drive Anda.</li>
+    </ol>
+  </div>
+
+  <h2 id="update">Update ke versi terbaru</h2>
+  <div class="card">
+    <p>Ulangi langkah 3 (TizenBrew Installer → <code>n0z0/fm</code>). Versi baru menimpa yang lama; data login tetap tersimpan. Developer mode harus masih aktif dengan IP laptop yang sama.</p>
+  </div>
+
+  <h2 id="masalah">Mengatasi masalah</h2>
+  <div class="card">
+    <ul>
+      <li><b>Installer tidak bisa tersambung ke TV</b>: pastikan Developer mode <b>On</b>, Host PC IP berisi IP laptop yang benar, TV sudah di-restart penuh, dan keduanya di Wi-Fi yang sama.</li>
+      <li><b>Installation failed … Check certificate error</b>: pastikan memakai versi terbaru, lalu pasang ulang. Hapus dulu Drive FM lama di TV bila ada.</li>
+      <li><b>Gagal memuat: Request had insufficient authentication scope</b>: izin Drive tidak dicentang saat login. Pilih <b>Keluar akun</b> di Drive FM, lalu login ulang dan centang izin Google Drive.</li>
+      <li><b>Login Google berhenti bekerja setelah 7 hari</b>: aplikasi OAuth masih berstatus <i>Testing</i>. Pemilik server dapat mengubahnya ke <i>In production</i> di Google Cloud Console.</li>
+      <li><b>Video tidak mau diputar</b>: di Pengaturan Drive FM, coba ganti <b>Mode streaming</b> atau <b>Pemutar video</b>.</li>
+    </ul>
   </div>
 </main>
 </body>
