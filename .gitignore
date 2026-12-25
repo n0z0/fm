@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.wgt
+# hasil build (dibuat oleh `npm run build`)
+app/js/app.js
+app/lib/
+app/.buildResult/
+app/.sign/
+# rahasia
+relay-server/.env
+*.p12
+*.pwd

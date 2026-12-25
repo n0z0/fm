@@ -1,0 +1,22 @@
+{
+  "name": "drivefm-tizen",
+  "version": "1.0.0",
+  "description": "File manager Tizen dengan integrasi Google Drive (streaming, galeri, pemutar video, penampil dokumen)",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "serve": "node scripts/build.mjs --serve",
+    "relay": "node relay-server/server.js"
+  },
+  "dependencies": {
+    "mammoth": "1.13.1",
+    "pdfjs-dist": "3.11.174",
+    "qrcode-generator": "2.0.4",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "license": "GPL-3.0-only"
+}

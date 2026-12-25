@@ -1,0 +1,132 @@
+name: Build & Release
+
+# Setiap push ke main: build .wgt bertanda tangan, buat tag vX.Y.Z otomatis,
+# lalu terbitkan GitHub Release berisi .wgt + paket server relay.
+# Pull request: hanya build (artefak bisa diunduh dari halaman run).
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'LICENSE', 'docs/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TIZEN_STUDIO_VERSION: '6.1'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Tentukan versi (auto-increment dari tag terakhir)
+        id: ver
+        run: |
+          git fetch --tags --force
+          BASE=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          LAST=$(git tag -l "v$BASE.*" --sort=-v:refname | head -n1)
+          if [ -z "$LAST" ]; then PATCH=0; else PATCH=$(( ${LAST##*.} + 1 )); fi
+          VERSION="$BASE.$PATCH"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Versi: $VERSION (tag sebelumnya: ${LAST:-tidak ada})"
+
+      - name: Install dependensi
+        run: npm ci
+
+      - name: Build aplikasi
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+          RELAY_URL: ${{ vars.RELAY_URL }}
+        run: npm run build
+
+      - name: Cache Tizen Studio CLI
+        id: cache-tizen
+        uses: actions/cache@v4
+        with:
+          path: ~/tizen-studio
+          key: tizen-studio-web-cli-${{ env.TIZEN_STUDIO_VERSION }}-${{ runner.os }}
+
+      - name: Install Tizen Studio CLI
+        if: steps.cache-tizen.outputs.cache-hit != 'true'
+        run: |
+          URL="https://download.tizen.org/sdk/Installer/tizen-studio_${TIZEN_STUDIO_VERSION}/web-cli_Tizen_Studio_${TIZEN_STUDIO_VERSION}_ubuntu-64.bin"
+          wget -q -O "$RUNNER_TEMP/web-cli.bin" "$URL"
+          chmod +x "$RUNNER_TEMP/web-cli.bin"
+          "$RUNNER_TEMP/web-cli.bin" --accept-license "$HOME/tizen-studio"
+          "$HOME/tizen-studio/tools/ide/bin/tizen" version
+
+      - name: Siapkan sertifikat penandatangan
+        env:
+          AUTHOR_P12_B64: ${{ secrets.TIZEN_AUTHOR_P12 }}
+          DISTRIBUTOR_P12_B64: ${{ secrets.TIZEN_DISTRIBUTOR_P12 }}
+          DISTRIBUTOR_CA_B64: ${{ secrets.TIZEN_DISTRIBUTOR_CA }}
+        run: |
+          CERTS="$RUNNER_TEMP/certs"; mkdir -p "$CERTS"
+          if [ -n "$AUTHOR_P12_B64" ]; then
+            echo "$AUTHOR_P12_B64" | base64 -d > "$CERTS/author.p12"
+            echo "AUTHOR_P12=$CERTS/author.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret TIZEN_AUTHOR_P12 belum diisi: .wgt ditandatangani sertifikat sementara. Lihat README bagian Sertifikat."
+          fi
+          if [ -n "$DISTRIBUTOR_P12_B64" ]; then
+            echo "$DISTRIBUTOR_P12_B64" | base64 -d > "$CERTS/distributor.p12"
+            echo "DISTRIBUTOR_P12=$CERTS/distributor.p12" >> "$GITHUB_ENV"
+          fi
+          if [ -n "$DISTRIBUTOR_CA_B64" ]; then
+            echo "$DISTRIBUTOR_CA_B64" | base64 -d > "$CERTS/distributor-ca.cer"
+            echo "DISTRIBUTOR_CA=$CERTS/distributor-ca.cer" >> "$GITHUB_ENV"
+          fi
+
+      - name: Kemas .wgt
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          AUTHOR_PASSWORD: ${{ secrets.TIZEN_AUTHOR_PASSWORD }}
+          DISTRIBUTOR_PASSWORD: ${{ secrets.TIZEN_DISTRIBUTOR_PASSWORD }}
+        run: |
+          export TIZEN="$HOME/tizen-studio/tools/ide/bin/tizen"
+          [ -n "$DISTRIBUTOR_PASSWORD" ] || unset DISTRIBUTOR_PASSWORD
+          ./scripts/package-wgt.sh
+
+      - name: Kemas server relay
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          (cd relay-server && zip -q -r "../dist/drivefm-relay-v$V.zip" server.js package.json Dockerfile .env.example)
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drivefm-${{ steps.ver.outputs.version }}
+          path: dist/*
+
+      - name: Buat tag & GitHub Release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          ### Cara pasang
+          1. Unduh `DriveFM-*.wgt` di bawah.
+          2. TV Samsung (Developer Mode aktif): `sdb connect <IP-TV>` lalu `tizen install -n DriveFM-*.wgt -t <nama-perangkat>`.
+          3. Jalankan server relay (`drivefm-relay-*.zip`) dan isi alamatnya di Pengaturan aplikasi — lihat README.
+          EOF
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Drive FM $TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes
