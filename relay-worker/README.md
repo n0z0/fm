@@ -3,7 +3,7 @@
 Relay ini punya fungsi yang sama dengan `relay-server/` (versi Node), tetapi berjalan di Cloudflare Workers. Aplikasi di TV tidak perlu diubah, cukup isi alamat Worker sebagai "Server relay".
 
 - **Gratis**: paket Workers Free mencakup 100.000 request per hari, jauh lebih dari cukup untuk pemakaian pribadi.
-- **Otomatis HTTPS** di `https://drivefm-relay.<subdomain-anda>.workers.dev`, sehingga login lewat QR dari HP langsung jalan.
+- **Otomatis HTTPS** di `https://fm.<subdomain-anda>.workers.dev`, sehingga login lewat QR dari HP langsung jalan.
 - **Tanpa perangkat yang harus menyala** di rumah.
 - **Bisa di-deploy sepenuhnya dari GitHub Actions**: tidak perlu memasang Node, cukup klik-klik di browser.
 
